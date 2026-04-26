@@ -75,7 +75,9 @@
   "suggest": {
     "ext-ldap": "*",
     "ext-zip": "*",
-    "ext-exif": "*"
+    "ext-exif": "*",
+    "ext-sqlsrv": "Required when DB_CONNECTION=sqlsrv.",
+    "ext-pdo_sqlsrv": "Required when DB_CONNECTION=sqlsrv."
   },
   "require-dev": {
     "fruitcake/laravel-debugbar": "^4.0",

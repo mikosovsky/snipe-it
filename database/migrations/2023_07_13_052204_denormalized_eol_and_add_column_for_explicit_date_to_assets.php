@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Asset;
+use App\Support\DatabaseExpression;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Query\Expression;
@@ -82,15 +83,10 @@ class DenormalizedEolAndAddColumnForExplicitDateToAssets extends Migration
      */
     private function eolUpdateExpression(): Expression
     {
-        if (DB::getDriverName() === 'sqlite') {
-            return DB::raw("DATE(purchase_date, '+' || (SELECT eol FROM ".DB::getTablePrefix()."models WHERE models.id = assets.model_id) || ' months')");
-        }
+        $eolColumn = DB::getDriverName() === 'sqlite'
+            ? '(SELECT eol FROM '.DB::getTablePrefix().'models WHERE models.id = assets.model_id)'
+            : DB::getTablePrefix().'models.eol';
 
-        if (DB::getDriverName() === 'pgsql') {
-            return DB::raw("date(purchase_date + interval '1 month' * (SELECT eol FROM ".DB::getTablePrefix().'models WHERE models.id = assets.model_id))');
-        }
-
-        // Default to MySQL's method
-        return DB::raw('DATE_ADD(purchase_date, INTERVAL '.DB::getTablePrefix().'models.eol MONTH)');
+        return DatabaseExpression::addMonths('purchase_date', $eolColumn);
     }
 }

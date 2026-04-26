@@ -1,10 +1,6 @@
 FROM ubuntu:24.04
 LABEL maintainer="Brady Wetherington <bwetherington@grokability.com>"
 
-# No need to add `apt-get clean` here, reference:
-# - https://github.com/grokability/snipe-it/pull/9201
-# - https://docs.docker.com/develop/develop-images/dockerfile_best-practices/#apt-get
-
 RUN export DEBIAN_FRONTEND=noninteractive; \
     export DEBCONF_NONINTERACTIVE_SEEN=true; \
     echo 'tzdata tzdata/Areas select Etc' | debconf-set-selections; \
@@ -17,7 +13,6 @@ apache2-bin \
 libapache2-mod-php8.3 \
 php8.3-curl \
 php8.3-ldap \
-php8.3-mysql \
 php8.3-gd \
 php8.3-xml \
 php8.3-mbstring \
@@ -31,27 +26,31 @@ wget  \
 vim \
 git \
 cron \
-mysql-client \
 supervisor \
-cron \
 gcc \
+g++ \
 make \
 autoconf \
 libc-dev \
 libldap-common \
 pkg-config \
 php8.3-dev \
+php-pear \
 ca-certificates \
+gnupg \
+unixodbc-dev \
 unzip \
 dnsutils \
-&& rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-
-
-RUN curl -L -O https://github.com/pear/pearweb_phars/raw/master/go-pear.phar
-RUN php go-pear.phar
-
-RUN phpenmod gd
-RUN phpenmod bcmath
+ && install -d -m 0755 /etc/apt/keyrings \
+ && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /etc/apt/keyrings/microsoft.gpg \
+ && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/ubuntu/24.04/prod noble main" > /etc/apt/sources.list.d/mssql-release.list \
+ && apt-get update -qqy \
+ && ACCEPT_EULA=Y apt-get install -qqy --no-install-recommends msodbcsql18 mssql-tools18 \
+ && pecl install sqlsrv pdo_sqlsrv \
+ && printf "; priority=20\nextension=sqlsrv.so\n" > /etc/php/8.3/mods-available/sqlsrv.ini \
+ && printf "; priority=30\nextension=pdo_sqlsrv.so\n" > /etc/php/8.3/mods-available/pdo_sqlsrv.ini \
+ && phpenmod sqlsrv pdo_sqlsrv gd bcmath \
+ && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 RUN sed -i 's/variables_order = .*/variables_order = "EGPCS"/' /etc/php/8.3/apache2/php.ini
 RUN sed -i 's/variables_order = .*/variables_order = "EGPCS"/' /etc/php/8.3/cli/php.ini
@@ -63,9 +62,7 @@ RUN echo export APACHE_RUN_GROUP=staff >> /etc/apache2/envvars
 
 COPY docker/000-default.conf /etc/apache2/sites-enabled/000-default.conf
 
-#SSL
 RUN mkdir -p /var/lib/snipeit/ssl
-#COPY docker/001-default-ssl.conf /etc/apache2/sites-enabled/001-default-ssl.conf
 COPY docker/001-default-ssl.conf /etc/apache2/sites-available/001-default-ssl.conf
 
 RUN a2enmod ssl
@@ -75,18 +72,9 @@ COPY . /var/www/html
 
 RUN a2enmod rewrite
 
-COPY docker/column-statistics.cnf /etc/mysql/conf.d/column-statistics.cnf
-
 ############ INITIAL APPLICATION SETUP #####################
 
 WORKDIR /var/www/html
-
-#Append to bootstrap file (less brittle than 'patch')
-# RUN sed -i 's/return $app;/$env="production";\nreturn $app;/' bootstrap/start.php
-
-#copy all configuration files
-# COPY docker/*.php /var/www/html/app/config/production/
-COPY docker/docker.env /var/www/html/.env
 
 RUN chown -R docker /var/www/html
 
@@ -112,15 +100,6 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 USER docker
 RUN COMPOSER_CACHE_DIR=/dev/null composer install --no-dev --working-dir=/var/www/html && rm -rf /var/www/html/vendor/*/*/.git
 USER root
-
-############### APPLICATION INSTALL/INIT #################
-
-#RUN php artisan app:install
-# too interactive! Try something else
-
-#COPY docker/app_install.exp /tmp/app_install.exp
-#RUN chmod +x /tmp/app_install.exp
-#RUN /tmp/app_install.exp
 
 ############### DATA VOLUME #################
 

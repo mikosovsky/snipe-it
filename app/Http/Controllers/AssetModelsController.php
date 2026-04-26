@@ -9,11 +9,11 @@ use App\Models\Actionlog;
 use App\Models\AssetModel;
 use App\Models\CustomField;
 use App\Models\SnipeModel;
+use App\Support\DatabaseExpression;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\MessageBag;
@@ -177,10 +177,10 @@ class AssetModelsController extends Controller
                 if ($model->eol > 0) {
                     $newEol = $model->eol;
                     $model->assets()->whereNotNull('purchase_date')->where('eol_explicit', false)
-                        ->update(['asset_eol_date' => DB::raw('DATE_ADD(purchase_date, INTERVAL '.$newEol.' MONTH)')]);
+                        ->update(['asset_eol_date' => DatabaseExpression::addMonths('purchase_date', (int) $newEol)]);
                 } elseif ($model->eol == 0) {
                     $model->assets()->whereNotNull('purchase_date')->where('eol_explicit', false)
-                        ->update(['asset_eol_date' => DB::raw('null')]);
+                        ->update(['asset_eol_date' => null]);
                 }
             }
 

@@ -1,0 +1,65 @@
+# Test stack with a containerized Microsoft SQL Server.
+
+services:
+  snipeit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: snipeit-sqlsrv-test
+    ports:
+      - "8001:80"
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    env_file:
+      - .env.dev.sqlsrv.docker
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: snipeit-sqlsrv-test-db
+    ports:
+      - "1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: Change_me_sqlsrv_SA_12345!
+    volumes:
+      - sqlsrv-test:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Change_me_sqlsrv_SA_12345!' -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: snipeit-sqlsrv-test-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: Change_me_sqlsrv_SA_12345!
+    volumes:
+      - ./docker/sqlsrv-init.sql:/sqlsrv-init.sql:ro
+    command: >
+      /bin/bash -lc "/opt/mssql-tools18/bin/sqlcmd
+      -S sqlserver
+      -U sa
+      -P \"$${MSSQL_SA_PASSWORD}\"
+      -C
+      -i /sqlsrv-init.sql"
+    restart: "no"
+
+  redis:
+    image: redis:7.4.3
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "8026:8025"
+
+volumes:
+  sqlsrv-test: {}

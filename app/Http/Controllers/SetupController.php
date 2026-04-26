@@ -51,7 +51,7 @@ class SetupController extends Controller
             $start_settings['db_error'] = null;
         } catch (\PDOException $e) {
             $start_settings['db_conn'] = false;
-            $start_settings['db_name'] = config('database.connections.mysql.database');
+            $start_settings['db_name'] = config('database.connections.'.config('database.default').'.database');
             $start_settings['db_error'] = $e->getMessage();
         }
 

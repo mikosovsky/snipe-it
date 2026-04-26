@@ -19,6 +19,7 @@ use App\Models\Group;
 use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\MailTest;
+use App\Support\DatabaseExpression;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -411,7 +412,7 @@ class SettingsController extends Controller
             $affected = Asset::whereNotNull('next_audit_date')
                 ->whereNull('deleted_at')
                 ->update(
-                    ['next_audit_date' => DB::raw('DATE_ADD(next_audit_date, INTERVAL '.$audit_diff_months.' MONTH)')]
+                    ['next_audit_date' => DatabaseExpression::addMonths('next_audit_date', $audit_diff_months)]
                 );
 
             Log::debug($affected.' assets affected by audit interval update');

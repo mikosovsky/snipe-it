@@ -6,8 +6,8 @@ use App\Models\Asset;
 use App\Models\CustomField;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\DatabaseExpression;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * This trait allows for cleaner searching of models,
@@ -723,25 +723,6 @@ trait Searchable
     }
 
     /**
-     * Builds a search string for either MySQL or sqlite by separating the provided columns with a space.
-     *
-     * @param  array  $columns  Columns to include in search string.
-     */
-    private function buildMultipleColumnSearch(array $columns): string
-    {
-        $mappedColumns = collect($columns)->map(fn ($column) => DB::getTablePrefix().$column)->toArray();
-
-        $driver = config('database.connections.'.config('database.default').'.driver');
-
-        if ($driver === 'sqlite') {
-            return implode("||' '||", $mappedColumns).' LIKE ?';
-        }
-
-        // Default to MySQL's concatenation method
-        return 'CONCAT('.implode('," ",', $mappedColumns).') LIKE ?';
-    }
-
-    /**
      * Search a string across multiple columns separated with a space.
      *
      * @param  Builder  $query
@@ -750,7 +731,7 @@ trait Searchable
      */
     public function scopeOrWhereMultipleColumns($query, array $columns, $term)
     {
-        return $query->orWhereRaw($this->buildMultipleColumnSearch($columns), ["%{$term}%"]);
+        return $query->orWhereRaw(DatabaseExpression::concatenatedLike($columns), ["%{$term}%"]);
     }
 
     /**

@@ -1,37 +1,66 @@
-# Compose file for production.
+# Production stack for Snipe-IT with an external Microsoft SQL Server.
+#
+# Required values can be supplied inline or from a shell/.env file:
+# DB_HOST=10.0.0.5 DB_DATABASE=snipeit DB_USERNAME=snipeit DB_PASSWORD=secret \
+# APP_KEY=base64:... APP_URL=https://assets.example.com docker compose up --build -d
 
 volumes:
-  db_data:
   storage:
 
 services:
-  app:
-    image: snipe/snipe-it:${APP_VERSION:-latest}
+  snipeit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: snipe-it-sqlsrv:${APP_VERSION:-latest}
     restart: unless-stopped
     volumes:
       - storage:/var/lib/snipeit
     ports:
       - "${APP_PORT:-8000}:80"
-    depends_on:
-      db:
-        condition: service_healthy
-        restart: true
-    env_file:
-      - .env
-
-  db:
-    image: mariadb:11.4.7
-    restart: unless-stopped
-    volumes:
-      - db_data:/var/lib/mysql
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE}
-      MYSQL_USER: ${DB_USERNAME}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-    healthcheck:
-      # https://mariadb.com/kb/en/using-healthcheck-sh/#compose-file-example
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      interval: 5s
-      timeout: 1s
-      retries: 5
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:?Set APP_KEY before starting the production stack}
+      APP_URL: ${APP_URL:?Set APP_URL before starting the production stack}
+      APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
+      APP_LOCALE: ${APP_LOCALE:-en-US}
+      MAX_RESULTS: ${MAX_RESULTS:-500}
+      PRIVATE_FILESYSTEM_DISK: ${PRIVATE_FILESYSTEM_DISK:-local}
+      PUBLIC_FILESYSTEM_DISK: ${PUBLIC_FILESYSTEM_DISK:-local_public}
+      DB_CONNECTION: sqlsrv
+      DB_HOST: ${DB_HOST:?Set DB_HOST to the Microsoft SQL Server IP or hostname}
+      DB_PORT: ${DB_PORT:-1433}
+      DB_DATABASE: ${DB_DATABASE:?Set DB_DATABASE before starting the production stack}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME before starting the production stack}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD before starting the production stack}
+      DB_PREFIX: ${DB_PREFIX:-null}
+      DB_ENCRYPT: ${DB_ENCRYPT:-yes}
+      DB_TRUST_SERVER_CERTIFICATE: ${DB_TRUST_SERVER_CERTIFICATE:-false}
+      DB_SANITIZE_BY_DEFAULT: ${DB_SANITIZE_BY_DEFAULT:-false}
+      MAIL_MAILER: ${MAIL_MAILER:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-null}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-null}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-null}
+      MAIL_FROM_ADDR: ${MAIL_FROM_ADDR:-you@example.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Snipe-IT}
+      MAIL_REPLYTO_ADDR: ${MAIL_REPLYTO_ADDR:-you@example.com}
+      MAIL_REPLYTO_NAME: ${MAIL_REPLYTO_NAME:-Snipe-IT}
+      MAIL_AUTO_EMBED_METHOD: ${MAIL_AUTO_EMBED_METHOD:-attachment}
+      MAIL_TLS_VERIFY_PEER: ${MAIL_TLS_VERIFY_PEER:-true}
+      IMAGE_LIB: ${IMAGE_LIB:-gd}
+      SESSION_DRIVER: ${SESSION_DRIVER:-file}
+      SESSION_LIFETIME: ${SESSION_LIFETIME:-12000}
+      EXPIRE_ON_CLOSE: ${EXPIRE_ON_CLOSE:-false}
+      ENCRYPT: ${ENCRYPT:-false}
+      COOKIE_NAME: ${COOKIE_NAME:-snipeit_session}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-null}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      API_TOKEN_EXPIRATION_YEARS: ${API_TOKEN_EXPIRATION_YEARS:-15}
+      CACHE_DRIVER: ${CACHE_DRIVER:-file}
+      QUEUE_DRIVER: ${QUEUE_DRIVER:-sync}
+      CACHE_PREFIX: ${CACHE_PREFIX:-snipeit}
+      LOG_CHANNEL: ${LOG_CHANNEL:-single}
+      LOG_DEPRECATIONS: ${LOG_DEPRECATIONS:-false}
+      LOG_MAX_DAYS: ${LOG_MAX_DAYS:-10}
